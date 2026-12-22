@@ -157,7 +157,7 @@ fn an_instalment_contract_opens_as_a_print_host_page() {
         down: Money(3_000_000),
         down_method: PaymentMethod::Cash,
         count: 6,
-        first_due_on: "2026-10-31".into(),
+        first_due_on: "2099-01-31".into(),
     };
     let signed = instalments::sign(
         st,

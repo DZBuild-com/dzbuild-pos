@@ -405,7 +405,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             (err.code(), err.payload().field.as_deref()),
-            ("required".into(), Some("lines.0.unitPrice"))
+            ("open_price_required".into(), Some("lines.0.unitPrice"))
         );
     }
 

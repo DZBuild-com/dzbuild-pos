@@ -10,6 +10,8 @@ import type {
   Session,
 } from "@/lib/ipc/types";
 import type { TillAction } from "@/lib/key-map";
+import { localizedName } from "@/lib/names";
+import { useLang } from "@/lib/use-language";
 import { UnprintedSheet } from "@/app/PrintFailures";
 import { OpenSessionDialog } from "@/features/cash/OpenSessionDialog";
 import { LoadQuoteDialog } from "@/features/documents/LoadQuoteDialog";
@@ -64,10 +66,11 @@ const OrderFulfil = lazy(() =>
 
 const TILL_PIECES = { PaymentDialog, useCart, PackDialog };
 
-// The /pos budget (NFR-010): the return dialog (F8) and the scale panel (F11) are chunks of
-// their own, read the first time they open; their words are the till's (already loaded).
+// The /pos budget (NFR-010): the return dialog (F8), the scale panel (F11) and the open price are
+// chunks of their own, read the first time they open; their words are the till's (already loaded).
 const ReturnDialog = lazy(() => import("./ReturnDialog").then((m) => ({ default: m.ReturnDialog })));
 const ScalePanel = lazy(() => import("./ScalePanel").then((m) => ({ default: m.ScalePanel })));
+const OpenPriceDialog = lazy(() => import("./OpenPriceDialog").then((m) => ({ default: m.OpenPriceDialog })));
 
 /** Empties the till once its cart became a signed contract or a recorded order. */
 const clearTill = () => useCart.getState().clear(useCart.getState().lang);
@@ -89,6 +92,8 @@ export type Done =
 export type PosDialog =
   | { kind: "customer" }
   | { kind: "edit"; index: number }
+  /** An open-price product (a department key, a top-up, a service): its price is typed first. */
+  | { kind: "openPrice"; product: TillProduct; unitDecimals: number }
   | { kind: "discount" }
   | { kind: "hold" }
   | { kind: "held" }
@@ -140,6 +145,8 @@ export interface TillProduct {
   nameAr: string;
   nameFr: string;
   nameEn: string;
+  /** Priced when it is sold: the till asks for the price before adding the line. */
+  openPrice: boolean;
 }
 
 export interface PosContext {
@@ -187,11 +194,42 @@ export function PosDialogs({
   ctx: PosContext;
 }): ReactNode {
   const commitDone = useCommitDone((done) => ctx.open({ kind: "done", done }));
+  const lang = useLang();
   switch (dialog?.kind) {
     case "customer":
       return <CustomerPicker ctx={ctx} onClose={onClose} />;
     case "edit":
       return <LineEditDialog index={dialog.index} ctx={ctx} onClose={onClose} />;
+    case "openPrice":
+      return (
+        <Suspense fallback={null}>
+          <OpenPriceDialog
+            title={localizedName(dialog.product, lang)}
+            unitDecimals={dialog.unitDecimals}
+            onAdd={(unitPrice, qty) =>
+              useCart.getState().addLine(
+                {
+                  productId: dialog.product.id,
+                  description: null,
+                  qty,
+                  unitPrice,
+                  discount: { kind: "none" },
+                  taxRateId: null,
+                  note: null,
+                  expectedUnitPrice: null,
+                },
+                {
+                  name: localizedName(dialog.product, lang),
+                  unitCode: dialog.product.unitCode,
+                  unitDecimals: dialog.unitDecimals,
+                  price: unitPrice,
+                },
+              )
+            }
+            onClose={onClose}
+          />
+        </Suspense>
+      );
     case "discount":
       return <DiscountDialog onClose={onClose} />;
     case "hold":
