@@ -31,13 +31,13 @@ export function OpenPriceDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const unitPrice = parseAmount(price);
-    const methyl = parseQty(qty.trim() === "" ? "1" : qty, unitDecimals);
+    const milli = parseQty(qty.trim() === "" ? "1" : qty, unitDecimals);
     const found: Record<string, string> = {};
     if (unitPrice === null || unitPrice <= 0) found.price = t("validation:amountFormat");
-    if (methyl === null || methyl <= 0) found.qty = t("validation:qtyFormat");
+    if (milli === null || milli <= 0) found.qty = t("validation:qtyFormat");
     setErrors(found);
-    if (Object.keys(found).length > 0 || unitPrice === null || methyl === null) return;
-    onAdd(unitPrice, methyl);
+    if (Object.keys(found).length > 0 || unitPrice === null || milli === null) return;
+    onAdd(unitPrice, milli);
     onClose();
   };
 

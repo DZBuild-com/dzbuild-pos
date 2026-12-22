@@ -337,6 +337,41 @@ describe("SaleScreen", () => {
     expect(await screen.findByText("1 × Huile Elio 5 L")).toBeInTheDocument();
   });
 
+  it("an open-price product asks its price before it enters the cart (SAL-019)", async () => {
+    mockPos({
+      products_grid: () => productHitsFixture.map((h) => (h.id === "p-oil" ? { ...h, openPrice: true } : h)),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<SaleScreen session={cashierSession} />, { route: "/pos" });
+    await user.click(await screen.findByRole("button", { name: /Huile Elio 5 L/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Huile Elio 5 L" });
+    // no price typed: refused here, and nothing reaches the cart
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter au ticket" }));
+    expect(useCart.getState().lines).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText("Prix unitaire"), "235");
+    await user.click(within(dialog).getByRole("button", { name: "Ajouter au ticket" }));
+    await waitFor(() =>
+      expect(useCart.getState().lines[0]?.line).toMatchObject({
+        productId: "p-oil",
+        qty: 1_000,
+        unitPrice: 23_500,
+      }),
+    );
+  });
+
+  it("a line without its open price says so, and its button opens the line", async () => {
+    mockPos({
+      sales_preview: () => Promise.reject({ code: "open_price_required", field: "lines.0.unitPrice" }),
+      promotions_presets: () => [],
+    });
+    const user = userEvent.setup();
+    renderWithProviders(<SaleScreen session={cashierSession} />, { route: "/pos" });
+    scan(await screen.findByLabelText("Scanner ou rechercher un produit"), "6130000000017");
+    expect(await screen.findByText("Saisissez son prix")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Saisir le prix" }));
+    expect(await screen.findByRole("dialog", { name: "Modifier la ligne" })).toBeInTheDocument();
+  });
+
   it("asks to open the till before selling", async () => {
     mockPos({ cash_current: () => null });
     renderWithProviders(<SaleScreen session={cashierSession} />, { route: "/pos" });
