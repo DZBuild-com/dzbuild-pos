@@ -580,7 +580,7 @@ fn fridge_on_instalments(product_id: &str, customer: &str) -> pos_core::instalme
             down: Money(3_000_000),
             down_method: PaymentMethod::Cash,
             count: 6,
-            first_due_on: "2026-10-31".into(),
+            first_due_on: "2099-01-31".into(),
         },
         down_reference: None,
         cheque_bank: None,
